@@ -144,7 +144,7 @@ def solver(pars, E_plus = V_evap, E_minus = V_none, U_0 = None):
 
     time: a NumPy array of time points 
     kappa: the gel curvature
-    mean: the average value of Phi
+    Phi_bar: the average value of Phi
     Gamma: vertical gradient of Phi
     """
 
