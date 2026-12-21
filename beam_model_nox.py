@@ -2,6 +2,14 @@
 Numerically solves the beam model assuming constant curvature
 so the x dependence of the problem can be removed.  This is true
 when there are no body forces or tractions acting on the beam.
+The method of lines is used to solve the beam model; space is
+discretised using finite differences.
+
+The beam model is non-dimensional.  Time has been scaled 
+using the poroelastic time; the vertical coordinate (z) has
+been scaled using the pre-swollen height of the beam (H).  The
+curvature has been scaled with H/L^2, where L is the 
+dimensional length of the pre-swollen beam.
 """
 
 import numpy as np
@@ -41,6 +49,9 @@ def M(Phi, p):
     return M
 
 def V_evap(t, Phi, p):
+    """
+    
+    """
 
     J = 1 + Phi - p.phi_0
     phi = Phi / J
@@ -48,7 +59,9 @@ def V_evap(t, Phi, p):
     return (phi - p.phi_infty) / abs(p.phi_0 - p.phi_infty)
 
 def V_swelling(t, Phi, p):
-
+    """
+    A piecewise swelling flux
+    """
     if t < p.t_in:
         return 1
     else:
@@ -92,10 +105,11 @@ def system(t, U, E_plus, E_minus, pars):
     J_bar = 1 + Phi_bar - pars.phi_0
     kappa_L = -2 / J_bar**(2/3) * np.trapz((1/4 - z[1:-1]**2) * Gamma, z[1:-1])
 
+    # \Gamma at the top (plus) and bottom (minus) boundaries
     Gamma_plus = 1 / D_e * (-pars.P * E_plus(t, Phi_bar, pars) * J_bar**(2/3) - M_e * kappa_L)
     Gamma_minus = 1 / D_e * (pars.P * E_minus(t, Phi_bar, pars) * J_bar**(2/3) - M_e * kappa_L)    
     
-
+    # Build the RHS of the diffusion eqn
     F[1:N-2] = D_e  * (
         Gamma[2:] - 2 * Gamma[1:N-2] + Gamma[0:N-3]
     ) / dz**2
@@ -109,7 +123,7 @@ def system(t, U, E_plus, E_minus, pars):
             Gamma_plus - 2 * Gamma[N-2] + Gamma[N-3]
         ) / dz**2
     
-
+    # Build the RHS of the ode for Phi_bar
     F[N-1] = Phi_ode(t, Phi_bar, E_plus, E_minus, pars)
 
     return F
@@ -147,8 +161,10 @@ def solver(pars, E_plus = V_evap, E_minus = V_none, U_0 = None):
         Gamma = U_0[:-1]
         Phi_bar = U_0[-1]
 
+    # Global initial condition vector
     U = np.r_[Gamma, Phi_bar]
 
+    # Solve the ODE system
     sol = solve_ivp(
         system,
         t_span=(pars.t_start, pars.t_end),
@@ -164,7 +180,7 @@ def solver(pars, E_plus = V_evap, E_minus = V_none, U_0 = None):
     Gamma = sol.y[:N-1,:]
     Phi_bar = sol.y[N-1,:]
     J_bar = 1 + Phi_bar - pars.phi_0
-
     kappa = -2 / J_bar**(2/3) * np.trapz(Gamma * np.reshape((1/4 - pars.z[1:-1]**2), (N-1,1)), pars.z[1:-1], axis=0)
+    
     return t, kappa, Phi_bar, Gamma
 
